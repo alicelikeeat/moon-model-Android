@@ -61,7 +61,7 @@ class FilamentViewer(val surfaceView: SurfaceView) : Choreographer.FrameCallback
         val r = modelViewer.renderer
         r.clearOptions = r.clearOptions.apply {
             clear = true
-            clearColor = floatArrayOf(0.09f, 0.10f, 0.14f, 1f)
+            clearColor = doubleArrayOf(0.09, 0.10, 0.14, 1.0)
         }
         ibl = IndirectLight.Builder()
             .irradiance(1, floatArrayOf(1.0f, 1.0f, 1.05f))
@@ -143,15 +143,15 @@ class FilamentViewer(val surfaceView: SurfaceView) : Choreographer.FrameCallback
             val inst = tm.getInstance(e)
             if (inst != 0) tm.setTransform(inst, n.localMatrix.m)
         }
-        runCatching { modelViewer.animator.updateBoneMatrices() }
+        runCatching { modelViewer.animator?.updateBoneMatrices() }
     }
 
     fun markPoseDirty() { poseDirty = true }
 
     val animationNames: List<String>
-        get() = runCatching { val a = modelViewer.animator; (0 until a.animationCount).map { a.getAnimationName(it).ifEmpty { "#${it + 1}" } } }.getOrDefault(emptyList())
+        get() = runCatching { val a = modelViewer.animator!!; (0 until a.animationCount).map { a.getAnimationName(it).ifEmpty { "#${it + 1}" } } }.getOrDefault(emptyList())
 
-    fun animationDuration(i: Int): Float = runCatching { modelViewer.animator.getAnimationDuration(i) }.getOrDefault(0f)
+    fun animationDuration(i: Int): Float = runCatching { modelViewer.animator!!.getAnimationDuration(i) }.getOrDefault(0f)
 
     // MARK: 投影（选中框 / 坐标轴 / 骨骼叠加层）
 
