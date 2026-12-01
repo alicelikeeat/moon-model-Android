@@ -55,8 +55,8 @@ Core unit tests run on the JVM against a host build of `libmoonnative` and mirro
 # Core tests only (no Android SDK needed; needs cmake + ninja)
 MOON_CORE_ONLY=1 ./gradlew :core:test
 
-# App（需要 Android SDK 36 + NDK；构建时会下载 MediaPipe 姿态模型）
-# App (needs Android SDK 36 + NDK; downloads the MediaPipe pose model at build time)
+# App（需要 Android SDK 37 + NDK；构建时会下载 MediaPipe 姿态模型）
+# App (needs Android SDK 37 + NDK; downloads the MediaPipe pose model at build time)
 ./gradlew :app:assembleDebug
 ./gradlew :app:connectedDebugAndroidTest
 ```

@@ -13,12 +13,12 @@ val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.moonmodel.studio"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.moonmodel.studio"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = runNumber
         versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
