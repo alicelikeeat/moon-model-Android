@@ -58,6 +58,9 @@ class ModelPipelineTests {
             assertEquals(ref.animations, r.animations, name)
             assertTrue(r.textures > 0, "$name 贴图丢失")
             assertEquals(ref.heightMeters, r.heightMeters, maxOf(0.01f, ref.heightMeters * 0.02f), name)
+            val cov = com.moonmodel.studio.core.scene.Thumbnailer.coverage(com.moonmodel.studio.core.scene.Thumbnailer.render(SceneLoader.load(Fixtures.file(name)), 96, 96))
+            println("FORMAT $name thumbnail coverage $cov")
+            assertTrue(cov > 0.03, "$name 缩略图里看不到模型")
         }
     }
 

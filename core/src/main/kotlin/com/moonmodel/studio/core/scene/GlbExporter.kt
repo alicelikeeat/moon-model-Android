@@ -29,6 +29,8 @@ class GlbExporter(private val options: Options = Options()) {
         val dropHiddenMeshes: Boolean = true,
         /** 不导出动画（缩略图等只需要静态网格时） */
         val includeAnimations: Boolean = true,
+        /** 渲染用：节点名改成 "moon_n<序号>"，App 据此把 Filament 实体对应回 MNode */
+        val indexNames: Boolean = false,
     )
 
     data class Summary(val nodes: Int, val meshes: Int, val materials: Int, val textures: Int, val skins: Int, val animations: Int, val bytes: Int)
@@ -266,8 +268,8 @@ class GlbExporter(private val options: Options = Options()) {
         }
 
         // 2. 节点 / 网格 / 蒙皮
-        val nodesJson = order.map { n ->
-            val m = linkedMapOf<String, JsonElement>("name" to str(n.name))
+        val nodesJson = order.mapIndexed { ni, n ->
+            val m = linkedMapOf<String, JsonElement>("name" to str(if (options.indexNames) "$INDEX_PREFIX$ni" else n.name))
             if (n.children.isNotEmpty()) m["children"] = JsonArray(n.children.map { num(index[it]!!) })
             if (n.translation != Vec3.ZERO) m["translation"] = floats(n.translation.toArray())
             val q = n.rotation.normalized()
@@ -355,6 +357,8 @@ class GlbExporter(private val options: Options = Options()) {
     }
 
     companion object {
+        const val INDEX_PREFIX = "moon_n"
+
         fun export(scene: MScene, options: Options = Options()): Pair<ByteArray, Summary> = GlbExporter(options).export(scene)
     }
 }

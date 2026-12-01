@@ -1,0 +1,162 @@
+name: Android
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core tests + glTF Validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Ninja
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+      - name: JVM unit tests (host libmoonnative)
+        env:
+          MOON_CORE_ONLY: "1"
+        run: ./gradlew :core:test --stacktrace
+      - name: Validate exported GLB (Khronos glTF Validator)
+        run: |
+          ls -la build/exported-glb
+          cd .github/scripts
+          npm init -y >/dev/null
+          npm install --silent gltf-validator@2.0.0-dev.3.10
+          node validate-gltf.mjs ../../build/exported-glb/*.glb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exported-glb
+          path: build/exported-glb/*.glb
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: core-test-report
+          path: core/build/reports/tests
+
+  build:
+    name: Build APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Version
+        id: version
+        run: echo "version=$(grep '^moonstudio.versionName=' gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - name: Release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            PASS="$KEYSTORE_PASSWORD"
+          else
+            # 没有配置仓库密钥时，生成一次性的自签证书（每次构建签名不同，覆盖安装需先卸载）
+            PASS="moonstudio-ci"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/release.jks" -storepass "$PASS" -keypass "$PASS" \
+              -alias moonstudio -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Moon Studio, O=Moon Studio"
+          fi
+          echo "RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "RELEASE_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=moonstudio" >> "$GITHUB_ENV"
+      - name: Assemble debug, release and test APKs
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest --stacktrace
+      - name: Verify release signature
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" "dist/MoonStudio-${{ steps.version.outputs.version }}.apk"
+          ls -lh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            dist/*.apk
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+
+  instrumented-tests:
+    name: Instrumented tests (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build test APKs
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instrumented-test-report
+          path: app/build/reports/androidTests
+          if-no-files-found: ignore
+
+  release:
+    name: Publish GitHub Release
+    needs: [core-tests, build, instrumented-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: moonstudio-android-v${{ needs.build.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Moon Studio for Android ${{ needs.build.outputs.version }}（build ${{ github.run_number }}）
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          files: apks/dist/MoonStudio-${{ needs.build.outputs.version }}.apk
+          body_path: CHANGELOG.md

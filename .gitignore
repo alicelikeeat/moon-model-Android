@@ -9,3 +9,4 @@ local.properties
 captures/
 *.keystore
 *.jks
+app/src/main/assets/pose_landmarker_full.task
