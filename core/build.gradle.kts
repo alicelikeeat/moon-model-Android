@@ -10,7 +10,7 @@ java {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     api("com.anthropic:anthropic-java:3.15.0")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
