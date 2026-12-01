@@ -1,6 +1,8 @@
 package com.moonmodel.studio.ui.viewer
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -244,14 +246,40 @@ fun BonesPanel(doc: SceneDocument, rev: Int, showBones: Boolean, onShowBones: (B
 }
 
 @Composable
-fun AnimationPanel(viewer: FilamentViewer?, doc: SceneDocument, rev: Int) {
-    @Suppress("UNUSED_VARIABLE") val r = rev
-    val names = remember(viewer, doc.structureRevision) { viewer?.animationNames ?: emptyList() }
+fun AnimationPanel(viewer: FilamentViewer?, doc: SceneDocument, container: AppContainer, rev: Int) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val names = remember(rev, doc.structureRevision) { doc.scene.animations.map { it.name } }
     var playing by remember { mutableStateOf(viewer?.playingAnimation) }
     var speed by remember { mutableStateOf(viewer?.animationSpeed ?: 1f) }
     var loop by remember { mutableStateOf(viewer?.loopAnimation ?: true) }
+    var importing by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importing = true
+        scope.launch {
+            runCatching {
+                val source = container.library.loadAnimationSource(uri)
+                doc.addAnimations(source)
+            }.onSuccess { r ->
+                viewer?.playingAnimation = null; playing = null
+                val msg = L.s("加入了 ${r.added.size} 段动画（${r.matchedNodes}/${r.animatedNodes} 个骨骼对上）", "Added ${r.added.size} clips (${r.matchedNodes}/${r.animatedNodes} bones matched)") +
+                    if (r.translationScale != 1f) L.s("，单位换算 ×%.3g", ", units ×%.3g").format(r.translationScale) else ""
+                Toast.makeText(ctx, msg + L.s("。记得保存或导出 GLB。", ". Save or export GLB to keep it."), Toast.LENGTH_LONG).show()
+            }.onFailure { Toast.makeText(ctx, it.message ?: it.toString(), Toast.LENGTH_LONG).show() }
+            importing = false
+        }
+    }
     Column(Modifier.fillMaxSize().padding(8.dp)) {
-        if (names.isEmpty()) Text(L.s("这个模型没有动画。", "This model has no animations."))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(enabled = !importing, onClick = { picker.launch(arrayOf("*/*")) }) {
+                Text(if (importing) L.s("正在导入…", "Importing…") else L.s("导入动画到模型", "Add animation to model"))
+            }
+        }
+        Text(L.s("选一个同一套骨骼的动画文件：Mixamo「Without Skin」FBX、ZIP 或另一个 GLB，按骨骼名字对应。",
+            "Pick an animation for the same rig: a Mixamo \"Without Skin\" FBX, a ZIP or another GLB. Bones are matched by name."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (names.isEmpty()) Text(L.s("这个模型还没有动画。", "This model has no animations yet."))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.s("速度 %.1f×", "Speed %.1f×").format(speed), Modifier.width(96.dp))
             Slider(speed, { speed = it; viewer?.animationSpeed = it }, Modifier.weight(1f), valueRange = 0.1f..2f)
@@ -259,13 +287,14 @@ fun AnimationPanel(viewer: FilamentViewer?, doc: SceneDocument, rev: Int) {
         }
         LazyColumn {
             items(names.withIndex().toList()) { (i, name) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(name + "  (%.1fs)".format(viewer?.animationDuration(i) ?: 0f), Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name + "  (%.1fs)".format(doc.scene.animations.getOrNull(i)?.let { it.duration - it.startTime } ?: 0f), Modifier.weight(1f))
                     IconButton(onClick = {
                         if (playing == i) { viewer?.playingAnimation = null; playing = null }
                         else { viewer?.animationTime = 0f; viewer?.playingAnimation = i; playing = i }
                     }) { Icon(if (playing == i) Icons.Filled.Pause else Icons.Filled.PlayArrow, null) }
                     IconButton(onClick = { viewer?.playingAnimation = null; viewer?.animationTime = 0f; viewer?.markPoseDirty(); playing = null }) { Icon(Icons.Filled.Stop, null) }
+                    IconButton(onClick = { viewer?.playingAnimation = null; playing = null; doc.removeAnimation(i) }) { Icon(Icons.Filled.Delete, L.s("删除", "Delete")) }
                 }
             }
         }

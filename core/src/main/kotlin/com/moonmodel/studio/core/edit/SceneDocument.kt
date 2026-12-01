@@ -330,6 +330,23 @@ class SceneDocument(val scene: MScene, var profile: TargetProfile = TargetProfil
         perform("重置姿态 / Reset pose", redo = { restPose.forEach { (b, q) -> b.rotation = q } }, undo = { current.forEach { (b, q) -> b.rotation = q } })
     }
 
+    // MARK: 动画
+
+    /** 把另一个文件里的动画加到当前模型（可撤销）。 */
+    fun addAnimations(source: MScene): com.moonmodel.studio.core.scene.AnimationMerger.Result {
+        val result = com.moonmodel.studio.core.scene.AnimationMerger.merge(scene, source)
+        perform("导入动画 / Add animation", structural = true,
+            redo = { scene.animations.addAll(result.added) },
+            undo = { scene.animations.removeAll(result.added.toSet()) })
+        return result
+    }
+
+    fun removeAnimation(index: Int) {
+        val a = scene.animations.getOrNull(index) ?: return
+        perform("删除动画 / Delete animation", structural = true,
+            redo = { scene.animations.remove(a) }, undo = { scene.animations.add(index.coerceAtMost(scene.animations.size), a) })
+    }
+
     // MARK: 优化
 
     fun apply(actions: List<OptimizationAction>, codec: ImageCodec?): List<String> {

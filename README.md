@@ -15,6 +15,7 @@ Download `MoonStudio-<version>.apk` from [Releases](../../releases) and open it 
 | 模型库 Library | SAF 导入（多选）、「用 Moon Studio 打开」、缩略图、评分、搜索、筛选、收藏、重命名、复制、删除、分享 / SAF import, "Open with", thumbnails, scores, search, filters, favorites, rename, duplicate, delete, share |
 | 格式 Formats | GLB / glTF（Draco、Meshopt、WebP）、FBX（ufbx）、OBJ、STL、PLY、ZIP；按内容嗅探 / sniffed by content |
 | 视口 Viewer | Filament：PBR、蒙皮、动画播放 / PBR, skinning, animation playback |
+| 导入动画 Add animation | 把另一个文件（Mixamo「Without Skin」FBX / GLB / ZIP）的动画按骨骼名加到模型上，自动换算 cm / m / add clips from another file by bone name, with cm / m conversion |
 | 体检 Report | 面数、材质、贴图、骨骼、动画等统计，按目标平台打分 / stats and a per-target score |
 | 手指编辑 Editing | 移动 / 旋转 / 缩放 gizmo、轴锁定、撤销重做、删除 / 复制 / 隐藏、材质、骨骼姿态 / gizmos, axis lock, undo/redo, delete/duplicate/hide, materials, bone poses |
 | AI 优化 AI | Claude（`claude-opus-5-5`，结构化输出）或本地规则；减面、合并、贴图压缩等 / Claude or local rules: decimation, merging, texture compression… |

@@ -3,6 +3,20 @@
 已签名 APK（arm64-v8a + x86_64，Android 8.0+），下载后直接安装（需要允许「安装未知来源应用」）。
 Signed APK (arm64-v8a + x86_64, Android 8.0+). Download and install directly (allow "Install unknown apps").
 
+## 1.1.0
+
+### 导入动画到模型 / Add animation to a model
+- 模型详情 › 动画 › 「导入动画到模型」：选一个只含动画的文件（Mixamo「Without Skin」FBX、ZIP 或另一个 GLB），按骨骼名字把动画加到当前模型上
+  Model › Animation › "Add animation to model": pick an animation-only file (Mixamo "Without Skin" FBX, a ZIP or another GLB) and its clips are added to the current model by bone name
+- 自动忽略 `mixamorig:` 等命名空间前缀和大小写；两边单位不同（cm / m）时自动换算平移
+  Namespace prefixes such as `mixamorig:` and letter case are ignored; translations are converted when the units differ (cm / m)
+- 同名动画自动改名；可以逐段删除；导入、删除都能撤销
+  Duplicate clip names are renamed; clips can be deleted one by one; both are undoable
+- 保存后写进 `edited.glb`，「导出 GLB」得到带全部动画的单个文件
+  Save writes them into `edited.glb`, and Export GLB gives a single file with every clip
+- 骨骼对不上（同名节点不到一半）时拒绝并说明原因
+  Rejected with an explanation when the skeletons don't match (fewer than half the nodes share names)
+
 ## 1.0.0
 
 iOS 版 Moon Studio 1.3.0 的原生 Android 移植（Kotlin + Jetpack Compose + Filament）。

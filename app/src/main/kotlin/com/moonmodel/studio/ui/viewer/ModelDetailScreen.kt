@@ -241,7 +241,7 @@ fun ModelDetailScreen(container: AppContainer, recordId: String, onBack: () -> U
                         1 -> NodesPanel(dd, revision)
                         2 -> MaterialsPanel(dd, revision)
                         3 -> BonesPanel(dd, revision, showBones) { showBones = it }
-                        4 -> AnimationPanel(viewer, dd, revision)
+                        4 -> AnimationPanel(viewer, dd, container, revision)
                         5 -> OptimizePanel(dd, container, revision)
                         6 -> FilePanel(container, record, dd, revision, onShare = ::share, onReverted = {
                             scope.launch {

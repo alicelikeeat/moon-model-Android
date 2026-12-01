@@ -117,6 +117,28 @@ class LibraryRepository(private val context: Context) {
         }
     }
 
+    /** 读取只用来提供动画的文件（FBX / GLB / ZIP，可以没有网格）。 */
+    suspend fun loadAnimationSource(uri: Uri): MScene = withContext(Dispatchers.IO) {
+        val staging = File(context.cacheDir, "anim-${UUID.randomUUID()}").also { it.mkdirs() }
+        try {
+            val f = File(staging, displayName(uri).replace("/", "_").ifEmpty { "animation" })
+            context.contentResolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+                ?: throw IllegalStateException("无法读取文件 / Can't read the file")
+            val kind = com.moonmodel.studio.core.scene.FileSniffer.detect(f)
+            com.moonmodel.studio.core.scene.FileSniffer.validate(f, kind)
+            val main = if (kind == com.moonmodel.studio.core.scene.FileSniffer.Kind.zip) {
+                ModelImporter(File(staging, "x")).importZip(f).mainFile
+            } else {
+                val fmt = com.moonmodel.studio.core.scene.FileSniffer.effectiveFormat(f)
+                    ?: throw com.moonmodel.studio.core.scene.SceneLoadException(ModelFormat.unsupportedMessage(f.extension))
+                if (ModelFormat.of(f) == fmt) f else File(staging, f.nameWithoutExtension + "." + fmt.name).also { f.renameTo(it) }
+            }
+            SceneLoader.load(main, requireMesh = false)
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
     fun withStats(r: ModelRecord, scene: MScene, profile: TargetProfile = TargetProfile.mobile): ModelRecord {
         val rep = SceneAnalyzer.analyze(scene, profile)
         return r.copy(triangles = rep.triangles, bones = rep.bones, animations = rep.animations, score = rep.score)

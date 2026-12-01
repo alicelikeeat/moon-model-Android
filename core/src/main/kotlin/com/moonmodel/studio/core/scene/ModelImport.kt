@@ -237,7 +237,8 @@ class ModelImporter(val root: File) {
 
 /** 按格式加载场景（对应 iOS SceneLoader.load）。 */
 object SceneLoader {
-    fun load(file: File): MScene {
+    /** @param requireMesh 只含动画的文件（Mixamo「Without Skin」）用 false */
+    fun load(file: File, requireMesh: Boolean = true): MScene {
         val format = ModelFormat.of(file) ?: FileSniffer.effectiveFormat(file) ?: throw SceneLoadException(ModelFormat.unsupportedMessage(file.extension))
         val scene = when (format) {
             ModelFormat.glb, ModelFormat.gltf -> GltfLoader.load(file)
@@ -246,7 +247,7 @@ object SceneLoader {
             ModelFormat.stl -> SimpleFormats.loadStl(file)
             ModelFormat.ply -> SimpleFormats.loadPly(file)
         }
-        if (scene.meshNodes().isEmpty()) throw SceneLoadException("文件里没有可显示的场景。 / The file has no displayable geometry.")
+        if (requireMesh && scene.meshNodes().isEmpty()) throw SceneLoadException("文件里没有可显示的场景。 / The file has no displayable geometry.")
         return scene
     }
 }

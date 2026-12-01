@@ -108,6 +108,16 @@ class DevicePipelineTest {
     }
 
     @Test
+    fun addAnimationFromAnotherFileOnDevice() {
+        val doc = com.moonmodel.studio.core.edit.SceneDocument(SceneLoader.load(fixture("fox.glb")))
+        val r = doc.addAnimations(SceneLoader.load(fixture("fox-meshopt.glb"), requireMesh = false))
+        assertEquals(3, r.added.size)
+        assertEquals(6, doc.report.animations)
+        val out = File(ctx.cacheDir, "merged.glb").apply { writeBytes(GlbExporter.export(doc.scene).first) }
+        assertEquals(6, analyze(out).animations)
+    }
+
+    @Test
     fun moonmoveRoundTripAndAnimatorOnDevice() {
         assertEquals(83, MovePresets.moves.size)
         for (m in MovePresets.moves) assertEquals(m.id, m.toFile(), MoveLibrary.parse(m.jsonBytes()).single().toFile())
